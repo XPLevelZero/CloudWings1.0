@@ -1,0 +1,248 @@
+<!DOCTYPE html>  
+<html>    
+<head>    
+<meta charset="UTF-8">    
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">    
+<title>CLOUD WING</title>  
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>    
+body { margin:0; font-family: 'Press Start 2P', cursive; overflow:hidden; text-align:center; background:#87ceeb; }    
+
+/* Sharp Rendering for Bird */
+canvas { 
+    image-rendering: pixelated;
+    display: block;
+}
+
+/* Rounded Buttons (Wapas Pehle Jaisa) */
+button { 
+    padding:14px 32px; font-size:14px; border-radius:6px; border:none; 
+    background:#ffcc00; cursor:pointer; margin:6px; color:black; 
+    font-weight:bold; transition: 0.3s; box-shadow: 0 0 10px #ffcc00;
+    font-family: 'Press Start 2P', cursive;
+}
+button:hover { transform: scale(1.1); box-shadow: 0 0 20px #ffcc00; }
+
+/* --- LOADING SCREEN (Pehle Jaisa) --- */
+#loadingScreen {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: #050505; display: flex; flex-direction: column; 
+    justify-content: center; align-items: center; z-index: 10000; 
+    transition: opacity 0.8s ease;
+}
+
+.core-container {
+    position: relative; width: 220px; height: 220px;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    margin-bottom: 30px;
+}
+
+.energy-ring {
+    position: absolute; width: 100%; height: 100%;
+    border: 2px solid transparent; border-top: 2px solid #ffcc00; border-right: 2px solid #ffcc00;
+    border-radius: 50%; animation: spinCore 1s linear infinite;
+}
+
+.energy-ring-inner {
+    position: absolute; width: 85%; height: 85%;
+    border: 2px solid transparent; border-bottom: 2px solid #fff; border-left: 2px solid #fff;
+    border-radius: 50%; animation: spinCore 1.5s linear infinite reverse; opacity: 0.5;
+}
+
+#aniImage { width: 70px; z-index: 10; filter: drop-shadow(0 0 15px #ffcc00); animation: pulsate 1.5s infinite ease-in-out; }
+
+.made-by-text {
+    z-index: 10; color: #fff; font-size: 10px;
+    text-transform: uppercase; margin-top: 10px; text-shadow: 0 0 8px #ffcc00;
+}
+
+.loader-wrapper { width: 300px; }
+.progress-container { 
+    width: 100%; height: 6px; background: rgba(255,255,255,0.05); 
+    border-radius: 20px; overflow: hidden; border: 1px solid rgba(255, 204, 0, 0.2); 
+}
+.progress-bar { 
+    width: 0%; height: 100%; background: linear-gradient(90deg, #ff9900, #ffcc00, #fff); 
+    box-shadow: 0 0 20px #ffcc00; animation: fillBar 4s forwards cubic-bezier(0.42, 0, 0.58, 1); 
+}
+#syncStatus { color: #fff; font-size: 8px; margin-top: 20px; opacity: 0.8; }
+
+/* --- GAME OVER SCREEN (With BG Image) --- */
+#gameOverScreen {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: url('gameover-bg.png') center/cover no-repeat;
+    display: none; flex-direction: column; justify-content: center; align-items: center;
+    z-index: 9000;
+}
+
+#gameOverScreen::before {
+    content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0, 0, 0, 0.4); z-index: -1;
+}
+
+#gameOverScreen h1 { 
+    font-size: 26px; color: #ffffff; margin: 20px 0;
+    white-space: nowrap; text-shadow: 4px 4px #000;
+}
+
+#finalScore, #coinScore { 
+    font-size: 14px; color: #ffcc00; margin: 10px 0; text-shadow: 2px 2px #000;
+}
+
+/* --- GAME UI (Scoreboard) --- */
+#scoreDisplay, #coinDisplay {
+    display:none; position:absolute; padding:8px 14px; border-radius:12px; border:2px solid #333;
+    font-size:12px; color:#fff; background: rgba(0,0,0,0.5); text-shadow: 2px 2px 4px #000;
+}
+#scoreDisplay { top:15px; right:15px; }
+#coinDisplay { top:15px; left:15px; }
+
+@keyframes spinCore { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+@keyframes pulsate { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+@keyframes fillBar { to { width: 100%; } }
+</style>  
+</head>  
+<body>
+
+<div id="loadingScreen">
+    <div class="core-container">
+        <div class="energy-ring"></div>
+        <div class="energy-ring-inner"></div>
+        <img src="ani.png" id="aniImage">
+        <div class="made-by-text">XP_LevelZero</div>
+    </div>
+    <div class="loader-wrapper">
+        <div class="progress-container">
+            <div class="progress-bar"></div>
+        </div>
+        <div id="syncStatus">SYSTEM INITIALIZING...</div>
+    </div>
+</div>
+
+<audio id="bgMusic" src="background.mp3" loop></audio>
+<audio id="dieSound" src="die.mp3"></audio>
+<audio id="jumpSound" src="jump.mp3"></audio>
+<audio id="coinSound" src="score.mp3"></audio>
+
+<div id="gameArea" style="display:none;">    
+<canvas id="game"></canvas>    
+<div id="scoreDisplay">SCORE: 0</div>    
+<div id="coinDisplay"></div>    
+</div>  
+
+<div id="gameOverScreen">    
+    <h1>GAME OVER</h1>    
+    <div id="finalScore"></div>    
+    <div id="coinScore"></div>    
+    <button onclick="startGameDirectly()">Play Again</button>    
+</div>  
+
+<script>    
+const canvas=document.getElementById("game");    
+const ctx=canvas.getContext("2d");    
+
+function resize() {
+    canvas.width=window.innerWidth;    
+    canvas.height=window.innerHeight;
+    ctx.imageSmoothingEnabled = false; 
+}
+resize();
+window.onresize = resize;
+
+const music=document.getElementById("bgMusic");
+const dieSound=document.getElementById("dieSound");
+const jumpSound=document.getElementById("jumpSound");
+const coinSound=document.getElementById("coinSound");
+const gameArea = document.getElementById("gameArea");
+const gameOverScreen = document.getElementById("gameOverScreen");
+const scoreDisplay = document.getElementById("scoreDisplay");
+const coinDisplay = document.getElementById("coinDisplay");
+
+function playSafe(audio) {
+    if (audio) {
+        audio.currentTime = 0;
+        audio.play().catch(() => {});
+    }
+}
+
+window.onload = () => {
+    setTimeout(() => {
+        const loader = document.getElementById('loadingScreen');
+        loader.style.opacity = '0';
+        setTimeout(() => { loader.style.display = 'none'; startGameDirectly(); }, 800);
+    }, 4000); 
+};
+
+let birdY,velocity,score,coinsCollected,frame,gameOver,musicStarted,pipes,coins;
+let gravity=0.6,jumpPower=-9,gap=180,speed=2,birdSize=50; 
+
+const birdImg=new Image(); birdImg.src="bird.png";
+const pipeImg=new Image(); pipeImg.src="pipe.png";
+const bgImg=new Image(); bgImg.src="bg.png";
+const coinImg=new Image(); coinImg.src="coin.png";
+
+function startGameDirectly(){
+    gameOverScreen.style.display="none";
+    gameArea.style.display="block"; scoreDisplay.style.display="block"; coinDisplay.style.display="block";    
+    reset(); requestAnimationFrame(loop);
+}
+
+function reset(){
+    birdY=canvas.height/2; velocity=0; pipes=[]; coins=[]; score=0; coinsCollected=0; frame=0;
+    gameOver=false; musicStarted=false; speed=2;
+    scoreDisplay.innerText="SCORE: 0";
+    coinDisplay.innerHTML=`<img src='coin.png' width='16' style='vertical-align:middle;'> 0`;
+}
+
+document.addEventListener("click", () => {
+    if(!gameOver){
+        velocity=jumpPower; playSafe(jumpSound);
+        if(!musicStarted){ music.play().catch(() => {}); musicStarted=true; }
+    }
+});
+
+function loop(){
+    if(gameOver) return;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(bgImg,0,0,canvas.width,canvas.height);    
+    velocity+=gravity; birdY+=velocity;
+    ctx.imageSmoothingEnabled = false; 
+    ctx.drawImage(birdImg, Math.floor(80-birdSize/2), Math.floor(birdY-birdSize/2), birdSize, birdSize);    
+
+    if(frame%90===0){    
+        let top=Math.random()*(canvas.height-gap-200)+50;    
+        pipes.push({x:canvas.width, top, passed:false});    
+        coins.push({x:canvas.width+25, y:top+gap/2, collected:false});    
+    }    
+
+    pipes.forEach(p=>{    
+        p.x-=speed;
+        ctx.save(); ctx.translate(Math.floor(p.x+25),Math.floor(p.top)); ctx.scale(1,-1);    
+        ctx.drawImage(pipeImg,-25,0,50,p.top); ctx.restore();    
+        ctx.drawImage(pipeImg,p.x,p.top+gap,50,canvas.height-(p.top+gap));    
+        if(80 + 18 > p.x && 80 - 18 < p.x + 50 && (birdY - 18 < p.top || birdY + 18 > p.top+gap)) endGame();    
+        if(!p.passed && 80 > p.x+50){ score++; p.passed=true; scoreDisplay.innerText="SCORE: "+score; }    
+    });    
+
+    coins.forEach(c=>{    
+        c.x-=speed;    
+        if(!c.collected && 80 > c.x-20 && 80 < c.x+20 && birdY > c.y-20 && birdY < c.y+20){    
+            score++; coinsCollected++; scoreDisplay.innerText="SCORE: "+score;
+            coinDisplay.innerHTML=`<img src='coin.png' width='16' style='vertical-align:middle;'> ${coinsCollected}`;    
+            c.collected=true; playSafe(coinSound);
+        }    
+        if(!c.collected) ctx.drawImage(coinImg, Math.floor(c.x-15), Math.floor(c.y-15), 30, 30);    
+    });    
+
+    if(birdY<0 || birdY>canvas.height) endGame(); speed+=0.001; frame++; requestAnimationFrame(loop);
+}
+
+function endGame(){
+    gameOver=true; playSafe(dieSound); music.pause(); music.currentTime=0;
+    gameArea.style.display="none"; gameOverScreen.style.display="flex";    
+    document.getElementById('finalScore').innerText="FINAL SCORE: "+score;    
+    document.getElementById('coinScore').innerText="COINS: "+coinsCollected;
+}
+</script>  
+</body>
+</html>
